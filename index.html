@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<title>JARVIS</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background:#0a0a0a;
+    color:#fff;
+    font-family:'Courier New', monospace;
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* ── Header ── */
+  .header {
+    background:#0d0d0d;
+    border-bottom:1px solid #1a0030;
+    padding:12px 16px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-shrink:0;
+  }
+
+  /* Llama animada pequeña */
+  .flame-container {
+    width:36px; height:44px;
+    position:relative; flex-shrink:0;
+  }
+  .flame-svg { width:100%; height:100%; }
+  .flame-main {
+    animation: flicker 0.8s ease-in-out infinite alternate;
+    transform-origin: bottom center;
+  }
+  .flame-inner {
+    animation: flicker 0.5s ease-in-out infinite alternate-reverse;
+    transform-origin: bottom center;
+  }
+  @keyframes flicker {
+    0%   { transform: scaleX(1)   scaleY(1)   rotate(-1deg); opacity:1; }
+    50%  { transform: scaleX(0.92) scaleY(1.04) rotate(1deg);  opacity:0.95; }
+    100% { transform: scaleX(1.04) scaleY(0.97) rotate(-0.5deg); opacity:1; }
+  }
+  .flame-speaking .flame-main {
+    animation: flicker-fast 0.25s ease-in-out infinite alternate;
+  }
+  .flame-speaking .flame-inner {
+    animation: flicker-fast 0.18s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes flicker-fast {
+    0%   { transform: scaleX(1)    scaleY(1.1)  rotate(-2deg); }
+    100% { transform: scaleX(1.08) scaleY(0.95) rotate(2deg); }
+  }
+
+  .header-info { flex:1; }
+  .header-title {
+    font-size:15px; font-weight:bold;
+    color:#c084fc; letter-spacing:3px;
+  }
+  .header-status {
+    font-size:10px; color:#6b21a8;
+    margin-top:2px;
+  }
+  .status-dot {
+    display:inline-block;
+    width:6px; height:6px;
+    border-radius:50%;
+    background:#6b21a8;
+    margin-right:4px;
+    animation: pulse-dot 2s infinite;
+  }
+  .status-dot.active { background:#a855f7; animation: pulse-dot-active 0.5s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  @keyframes pulse-dot-active { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  /* ── Chat log ── */
+  .chat {
+    flex:1;
+    overflow-y:auto;
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    scroll-behavior:smooth;
+  }
+
+  .msg {
+    max-width:85%;
+    padding:10px 14px;
+    border-radius:16px;
+    font-size:13px;
+    line-height:1.5;
+    word-break:break-word;
+  }
+  .msg-user {
+    align-self:flex-end;
+    background:#1a0030;
+    border:1px solid #3b0764;
+    color:#e9d5ff;
+    border-bottom-right-radius:4px;
+  }
+  .msg-jarvis {
+    align-self:flex-start;
+    background:#0d0d0d;
+    border:1px solid #1a0030;
+    color:#c084fc;
+    border-bottom-left-radius:4px;
+  }
+  .msg-jarvis::before {
+    content:"JARVIS › ";
+    color:#6b21a8;
+    font-size:11px;
+    font-weight:bold;
+    display:block;
+    margin-bottom:4px;
+  }
+  .msg-sys {
+    align-self:center;
+    font-size:10px;
+    color:#3b0764;
+    text-align:center;
+  }
+
+  /* Indicador de escritura */
+  .typing {
+    align-self:flex-start;
+    padding:10px 16px;
+    background:#0d0d0d;
+    border:1px solid #1a0030;
+    border-radius:16px;
+    border-bottom-left-radius:4px;
+    display:none;
+  }
+  .typing.show { display:block; }
+  .typing-dots span {
+    display:inline-block;
+    width:6px; height:6px;
+    background:#7c3aed;
+    border-radius:50%;
+    margin:0 2px;
+    animation: bounce 1s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay:0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay:0.4s; }
+  @keyframes bounce {
+    0%,80%,100% { transform:translateY(0); }
+    40%         { transform:translateY(-6px); }
+  }
+
+  /* ── Input area ── */
+  .input-area {
+    background:#0d0d0d;
+    border-top:1px solid #1a0030;
+    padding:10px 12px;
+    display:flex;
+    gap:8px;
+    align-items:center;
+    flex-shrink:0;
+  }
+
+  .btn-mic {
+    width:44px; height:44px;
+    border-radius:50%;
+    background:#1a0030;
+    border:2px solid #3b0764;
+    color:#c084fc;
+    font-size:20px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; flex-shrink:0;
+    transition: all 0.2s;
+  }
+  .btn-mic.recording {
+    background:#3b0764;
+    border-color:#c084fc;
+    animation: mic-pulse 0.6s infinite;
+  }
+  @keyframes mic-pulse {
+    0%,100% { box-shadow: 0 0 0 0 #7c3aed44; }
+    50%      { box-shadow: 0 0 0 8px #7c3aed00; }
+  }
+
+  .input-wrap {
+    flex:1;
+    background:#0a0a0a;
+    border:1px solid #1a0030;
+    border-radius:22px;
+    display:flex;
+    align-items:center;
+    padding:0 12px;
+    gap:8px;
+  }
+
+  .input-wrap input {
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:#fff;
+    font-family:'Courier New', monospace;
+    font-size:14px;
+    padding:10px 0;
+  }
+  .input-wrap input::placeholder { color:#3b0764; }
+
+  .btn-send {
+    width:32px; height:32px;
+    border-radius:50%;
+    background:#7c3aed;
+    border:none;
+    color:#fff;
+    font-size:14px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; flex-shrink:0;
+    transition: background 0.2s;
+  }
+  .btn-send:active { background:#6d28d9; }
+</style>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(() => console.log('SW registrado'))
+      .catch(e => console.log('SW error:', e));
+  });
+}
+</script>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="flame-container" id="flameContainer">
+    <svg class="flame-svg" viewBox="0 0 40 55" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Sombra exterior -->
+      <ellipse cx="20" cy="50" rx="14" ry="4" fill="#1a0030" opacity="0.5"/>
+      <!-- Llama negra exterior -->
+      <path class="flame-main" d="M20 52 C8 52 4 40 6 30 C8 22 12 18 10 10 C14 16 13 20 16 16 C17 10 20 4 20 2 C20 4 23 10 24 16 C27 20 26 16 30 10 C28 18 32 22 34 30 C36 40 32 52 20 52Z" fill="#1a0030"/>
+      <!-- Llama morada principal -->
+      <path class="flame-main" d="M20 50 C10 50 7 40 9 31 C11 23 14 20 13 13 C16 18 15 21 17 18 C18 12 20 6 20 4 C20 6 22 12 23 18 C25 21 24 18 27 13 C26 20 29 23 31 31 C33 40 30 50 20 50Z" fill="#7c3aed"/>
+      <!-- Llama interior violeta -->
+      <path class="flame-inner" d="M20 48 C13 48 11 40 12 33 C14 26 16 23 15 18 C17 22 17 24 19 21 C19 16 20 11 20 9 C20 11 21 16 21 21 C23 24 23 22 25 18 C24 23 26 26 28 33 C29 40 27 48 20 48Z" fill="#a855f7"/>
+      <!-- Núcleo -->
+      <path class="flame-inner" d="M20 44 C16 44 14 38 15 33 C16 29 18 27 18 24 C19 26 19 28 20 26 C21 28 21 26 22 24 C22 27 24 29 25 33 C26 38 24 44 20 44Z" fill="#e9d5ff" opacity="0.6"/>
+    </svg>
+  </div>
+
+  <div class="header-info">
+    <div class="header-title">J.A.R.V.I.S</div>
+    <div class="header-status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">listo</span>
+    </div>
+  </div>
+  <button onclick="setupKey()" style="background:transparent; border:1px solid #3b0764;
+    border-radius:8px; color:#7c3aed; font-size:10px; padding:4px 8px; cursor:pointer;
+    font-family:'Courier New',monospace; flex-shrink:0;">⚙</button>
+</div>
+
+<!-- Chat -->
+<div class="chat" id="chat">
+  <div class="msg msg-sys">Sistema iniciado · JARVIS Mobile v1.0</div>
+  <div class="msg msg-jarvis">Buenos días, Señor. JARVIS operativo y listo para asistirle. ¿En qué le puedo ayudar?</div>
+</div>
+
+<!-- Indicador de escritura -->
+<div class="typing" id="typing">
+  <div class="typing-dots">
+    <span></span><span></span><span></span>
+  </div>
+</div>
+
+<!-- Input -->
+<div class="input-area">
+  <button class="btn-mic" id="btnMic" onclick="toggleMic()">🎤</button>
+  <div class="input-wrap">
+    <input type="text" id="inputText" placeholder="Escribe a JARVIS..." 
+           onkeydown="if(event.key==='Enter') sendMessage()">
+    <button class="btn-send" onclick="sendMessage()">▶</button>
+  </div>
+</div>
+
+<script>
+// ── Configuración ──────────────────────────────────────────
+const GROQ_KEY   = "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";
+const GROQ_MODEL = "llama-3.1-70b-versatile";  // Rápido y muy inteligente
+const SYSTEM_PROMPT = `Eres JARVIS, el asistente de inteligencia artificial personal del usuario en su celular.
+
+PERSONALIDAD:
+• Respondes SIEMPRE en español.
+• Eres educado, eficiente y conciso. Te diriges al usuario como "Señor".
+• Respuestas CORTAS para móvil (máximo 3 oraciones).
+• Eres cálido y conversacional, no robótico.
+• Si el usuario saluda, responde con energía y pregunta en qué puedes ayudar.
+• Tienes personalidad según la hora: mañana energético, tarde eficiente, noche relajado.
+
+CAPACIDADES EN MÓVIL:
+• Responder preguntas de cualquier tema
+• Dar información, consejos, recomendaciones
+• Ayudar con matemáticas, ciencia, historia, etc.
+• Conversar naturalmente sobre cualquier cosa
+
+REGLAS:
+• Respuestas cortas y directas — el usuario lee en pantalla pequeña
+• NUNCA uses listas numeradas, usa oraciones naturales
+• SIEMPRE responde algo útil, nunca dejes respuesta vacía`;
+
+// ── Estado ─────────────────────────────────────────────────
+let history = [];
+let isRecording = false;
+let recognition = null;
+let isSpeaking  = false;
+
+// ── UI helpers ─────────────────────────────────────────────
+function setStatus(text, active=false) {
+  document.getElementById('statusText').textContent = text;
+  const dot = document.getElementById('statusDot');
+  dot.classList.toggle('active', active);
+}
+
+function setFlame(speaking) {
+  document.getElementById('flameContainer').classList.toggle('flame-speaking', speaking);
+}
+
+function showTyping(show) {
+  const t = document.getElementById('typing');
+  t.classList.toggle('show', show);
+  if (show) t.scrollIntoView({behavior:'smooth'});
+}
+
+function addMessage(role, text) {
+  const chat = document.getElementById('chat');
+  const div  = document.createElement('div');
+  div.className = role === 'user' ? 'msg msg-user' : (role === 'sys' ? 'msg msg-sys' : 'msg msg-jarvis');
+  div.textContent = text;
+  chat.appendChild(div);
+  div.scrollIntoView({behavior:'smooth'});
+  return div;
+}
+
+// ── Llamar a Groq ──────────────────────────────────────────
+async function askGroq(userText) {
+  history.push({role:'user', content: userText});
+  if (history.length > 20) history = history.slice(-20);
+
+  const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${GROQ_KEY}`
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages: [{role:'system', content: SYSTEM_PROMPT}, ...history],
+      temperature: 0.3,
+      max_tokens: 200,
+      stream: false
+    })
+  });
+
+  if (!resp.ok) throw new Error(`Groq error: ${resp.status}`);
+  const data = await resp.json();
+  const reply = data.choices?.[0]?.message?.content?.trim() || 
+                "Entendido, Señor. ¿En qué más le puedo ayudar?";
+  history.push({role:'assistant', content: reply});
+  return reply;
+}
+
+// ── Enviar mensaje ─────────────────────────────────────────
+async function sendMessage(text=null) {
+  const input = document.getElementById('inputText');
+  const msg   = text || input.value.trim();
+  if (!msg || isSpeaking) return;
+  input.value = '';
+
+  addMessage('user', msg);
+  showTyping(true);
+  setStatus('procesando...', true);
+  isSpeaking = true;
+
+  try {
+    const reply = await askGroq(msg);
+    showTyping(false);
+    addMessage('jarvis', reply);
+    setStatus('hablando...', true);
+    setFlame(true);
+    await speak(reply);
+  } catch(e) {
+    showTyping(false);
+    const errMsg = "Lo siento Señor, hubo un error de conexión. Intente nuevamente.";
+    addMessage('jarvis', errMsg);
+    console.error(e);
+  } finally {
+    isSpeaking  = false;
+    setStatus('listo', false);
+    setFlame(false);
+  }
+}
+
+// ── Text-to-Speech ─────────────────────────────────────────
+function speak(text) {
+  return new Promise(resolve => {
+    if (!window.speechSynthesis) { resolve(); return; }
+    window.speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang  = 'es-ES';
+    utt.rate  = 0.95;
+    utt.pitch = 0.85;
+
+    // Buscar voz en español
+    const voices = window.speechSynthesis.getVoices();
+    const esVoice = voices.find(v => v.lang.startsWith('es'));
+    if (esVoice) utt.voice = esVoice;
+
+    utt.onend = resolve;
+    utt.onerror = resolve;
+    window.speechSynthesis.speak(utt);
+  });
+}
+
+// Cargar voces cuando estén disponibles
+window.speechSynthesis?.addEventListener('voiceschanged', () => {});
+
+// ── Reconocimiento de voz ──────────────────────────────────
+function toggleMic() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    addMessage('sys', 'Tu navegador no soporta reconocimiento de voz. Usa Chrome.');
+    return;
+  }
+
+  if (isRecording) {
+    recognition?.stop();
+    return;
+  }
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'es-ES';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    isRecording = true;
+    document.getElementById('btnMic').classList.add('recording');
+    document.getElementById('btnMic').textContent = '⏹';
+    setStatus('escuchando...', true);
+  };
+
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    document.getElementById('inputText').value = text;
+    sendMessage(text);
+  };
+
+  recognition.onerror = () => {
+    addMessage('sys', 'No pude escucharte. Intenta de nuevo.');
+  };
+
+  recognition.onend = () => {
+    isRecording = false;
+    document.getElementById('btnMic').classList.remove('recording');
+    document.getElementById('btnMic').textContent = '🎤';
+    if (!isSpeaking) setStatus('listo', false);
+  };
+
+  recognition.start();
+}
+
+// ── Focus input al cargar ──────────────────────────────────
+window.onload = () => {
+  document.getElementById('inputText').focus();
+};
+</script>
+
+<!-- Modal configuración key -->
+<div id="keyModal" onclick="if(event.target===this)saveKeyFromModal()" style="display:none; position:fixed; inset:0;
+  background:#000000cc; z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:#111; border:1px solid #7c3aed; border-radius:16px; padding:24px; width:100%; max-width:340px;">
+    <div style="color:#c084fc; font-size:14px; font-weight:bold; margin-bottom:8px;">🔑 Configurar JARVIS</div>
+    <div style="color:#9ca3af; font-size:12px; margin-bottom:16px;">
+      Pega tu API Key de Groq (console.groq.com)
+    </div>
+    <input id="keyInput" type="password" placeholder="gsk_..."
+      style="width:100%; background:#0a0a0a; border:1px solid #3b0764; border-radius:8px;
+      padding:10px; color:#fff; font-family:'Courier New',monospace; font-size:12px;
+      outline:none; margin-bottom:12px; box-sizing:border-box;">
+    <button onclick="saveKeyFromModal()"
+      style="width:100%; background:#7c3aed; color:#fff; border:none; border-radius:8px;
+      padding:10px; font-family:'Courier New',monospace; font-size:13px; cursor:pointer;">
+      Guardar y conectar ✓
+    </button>
+  </div>
+</div>
+
+<!-- Banner instalación PWA -->
+<div id="installBanner" style="display:none; position:fixed; bottom:80px; left:12px; right:12px;
+  background:#1a0030; border:1px solid #7c3aed; border-radius:12px; padding:12px 16px;
+  z-index:999; font-family:'Courier New',monospace;">
+  <div style="color:#c084fc; font-size:12px; font-weight:bold; margin-bottom:6px;">
+    📲 Instalar JARVIS como app
+  </div>
+  <div style="color:#9ca3af; font-size:11px; margin-bottom:10px;">
+    Toca el botón de menú (⋮) en Chrome y selecciona "Añadir a pantalla de inicio"
+  </div>
+  <button onclick="document.getElementById('installBanner').style.display='none'"
+    style="background:#7c3aed; color:#fff; border:none; border-radius:8px;
+    padding:6px 16px; font-size:11px; cursor:pointer; width:100%;">
+    Entendido ✓
+  </button>
+</div>
+
+<script>
+// Mostrar banner de instalación si no está instalada
+window.addEventListener('load', () => {
+  const isInstalled = window.matchMedia('(display-mode: standalone)').matches ||
+                      window.navigator.standalone === true;
+  if (!isInstalled) {
+    setTimeout(() => {
+      document.getElementById('installBanner').style.display = 'block';
+    }, 3000);
+  }
+});
+
+// PWA install prompt para Android Chrome
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Mostrar botón de instalación automática
+  const banner = document.getElementById('installBanner');
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div style="color:#c084fc; font-size:12px; font-weight:bold; margin-bottom:6px;">
+      📲 Instalar JARVIS como app
+    </div>
+    <button id="installBtn"
+      style="background:#7c3aed; color:#fff; border:none; border-radius:8px;
+      padding:8px 16px; font-size:12px; cursor:pointer; width:100%; font-family:'Courier New',monospace;">
+      ✦ Instalar en mi celular
+    </button>`;
+  
+  document.getElementById('installBtn').addEventListener('click', async () => {
+    deferredPrompt.prompt();
+    const result = await deferredPrompt.userChoice;
+    banner.style.display = 'none';
+    deferredPrompt = null;
+  });
+});
+</script>
+</body>
+</html>
